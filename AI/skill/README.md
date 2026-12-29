@@ -4,6 +4,15 @@
 
 ## 现有 skills
 
+### AI 项目办公室 B2
+
+| 技能 | 场景 | 调用示例 | 环境 |
+| ---- | ---- | ---- | ---- |
+| [workspace-init](workspace-init/SKILL.md) | 新建、接管、升级或只读预览 [AI 项目办公室](../office/README.md) | `$workspace-init 预览接入当前仓库的变化，不写文件。` | Python 3.12+、Git |
+| [workspace-assistant](workspace-assistant/SKILL.md) | 从外部办公桌接任、委派任务、核实进展与验收交付 | `$workspace-assistant 接任并继续上次工作。` | Git worktree |
+
+### 其他技能
+
 | Skill | 用途 | 使用示例 | 依赖 |
 | --- | --- | --- | --- |
 | [grill](grill/SKILL.md) | 分轮追问计划、决定或想法，检查目标、约束、取舍、隐含假设和遗漏；适用于技术与非技术问题 | `$grill 用细问强度帮我理清这个计划：……` | 无额外工具或软件依赖 |
@@ -12,6 +21,8 @@
 
 ```text
 AI/skill/
+├── workspace-init/        # SKILL.md、agents/、scripts/、assets/templates/
+├── workspace-assistant/   # SKILL.md、agents/
 ├── README.md
 └── grill/
     ├── SKILL.md           # 名称、触发条件和执行流程

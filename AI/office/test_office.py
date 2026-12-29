@@ -10,7 +10,7 @@ from urllib.parse import unquote
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skill/workspace-init/scripts/office.py"
 BOARD = ".office/项目看板.md"
-TASK = "chore/workspace-b2"
+TASK = "chore/setup-workspace"
 
 
 class OfficeTests(unittest.TestCase):
@@ -61,8 +61,8 @@ class OfficeTests(unittest.TestCase):
         pointer = re.search(r"主工程目录定位 `([^`]+)`", rules)[1]
         self.assertFalse(Path(pointer).is_absolute())
         self.assertEqual((self.repo / pointer).resolve(), self.desk)
-        key = re.search(r"B2 id=([0-9a-f]+)", rules)[1]
-        self.assertIn(key, desk)
+        key = re.search(r"V1\.1 id=([0-9a-f]+)", rules)[1]
+        self.assertIn(f"<!-- workspace-init V1.1 id={key} -->", desk)
         for h in ("主管速览", "本轮目标", "工作计划", "当前决定", "工作交接"):
             self.assertIn("## " + h, desk.splitlines())
         self.assertNotIn(str(self.root), rules + desk)
@@ -88,6 +88,220 @@ class OfficeTests(unittest.TestCase):
         self.office(*args, "--apply")
         self.office("upgrade", "--apply", "--goal", "不覆盖")
         self.assertEqual(before, self.snapshot())
+
+    def test_access_evidence_and_no_preview_writes(self):
+        preview = self.office("new")
+        self.assertTrue(preview.startswith("仅预览，未写入"), preview)
+        self.assertIn("客户端自动加载待验证", preview)
+        self.assertIn("未试写", preview)
+        self.assertFalse(self.root.exists())
+        saved = self.office("new", "--apply")
+        self.assertIn("办公桌已创建并回读一致", saved)
+        before = self.snapshot()
+        report = self.office("upgrade")
+        for item in (str(self.repo), str(self.desk.parent), "工程规则已读取", "客户端自动加载待验证",
+                     "办公桌已读取", "讨论中", "确认场景和边界", "管理目录未试写", "已有办公桌更新待验证"):
+            self.assertIn(item, report)
+        self.office("upgrade", "--probe-management", fail=True)
+        self.assertEqual(before, self.snapshot())
+        self.assertNotIn("办公桌已创建", self.office("upgrade", "--apply"))
+        self.assertEqual(before, self.snapshot())
+
+    def test_handoff_uses_only_current_fields(self):
+        self.office("new", "--apply")
+        text = self.desk.read_text(encoding="utf-8")
+        history = "\n## 历史\n阶段　发布中\n- 下一步　已撤销的发布\n"
+        for fields, expected in (
+            ("- **下一步**　继续讨论", "继续讨论"),
+            ("- 近期安排　讨论\n### 历史\n- 下一步　发布", "待核实"),
+            ("- 下一步　讨论\n- 下一步　发布", "待核实"),
+        ):
+            with self.subTest(fields=fields):
+                draft = text.replace("阶段　讨论中", "状态　讨论中").replace(
+                    "- 下一步　确认场景和边界，未获执行授权前继续讨论", fields)
+                self.desk.write_bytes((draft + history).encode())
+                before = self.snapshot()
+                report = self.office("upgrade").splitlines()
+                self.assertIn("阶段 待核实", report)
+                self.assertIn("下一步 " + expected, report)
+                self.assertEqual(before, self.snapshot())
+
+    def guarded_check(self, deny, *args, mode="upgrade", fail=True):
+        # Model client boundaries even if OS permission hints look permissive.
+        guard = """
+import os, runpy, sys
+from pathlib import Path
+desk, deny, script, repo = sys.argv[1:5]
+if deny == 'folder':
+    original = Path.lstat
+    def restricted(path, *args, **kwargs):
+        if path == Path(desk).parent:
+            raise PermissionError('management folder denied')
+        return original(path, *args, **kwargs)
+    Path.lstat = restricted
+def audit(event, args):
+    if event == 'os.remove' and deny == 'cleanup' and '.office-probe-' in str(args[0]):
+        raise PermissionError('cleanup denied')
+    if event != 'open' or not isinstance(args[0], str):
+        return
+    path = Path(args[0])
+    if deny == 'probe-read' and path.name.startswith('.office-probe-') and not args[2] & os.O_CREAT:
+        raise PermissionError('probe read denied')
+    if path == Path(desk) and (deny == 'read' or args[2] & (os.O_WRONLY | os.O_RDWR)):
+        raise PermissionError('desk denied')
+    if path.parent == Path(desk).parent and args[2] & os.O_CREAT and deny == 'directory':
+        raise PermissionError('directory denied')
+sys.addaudithook(audit)
+sys.argv = [script, sys.argv[5], repo, '--base', 'trunk', *sys.argv[6:]]
+runpy.run_path(script, run_name='__main__')
+"""
+        return self.cmd(sys.executable, "-c", guard, self.desk, deny, SCRIPT, self.repo, mode, *args, fail=fail)
+
+    def test_published_but_readback_unconfirmed(self):
+        # The final file exists even though the assistant cannot yet confirm its contents.
+        result = self.guarded_check("read", "--apply", mode="new")
+        self.assertTrue(self.desk.is_file())
+        self.assertIn("保存结果未确认", result)
+        self.assertIn(str(self.desk), result)
+        self.assertNotIn("办公桌已创建并回读一致", result)
+        self.assertNotIn("办公桌未保存", result)
+        before = self.snapshot()
+        self.assertIn("办公桌已读取", self.office("upgrade"))
+        self.assertEqual(before, self.snapshot())
+
+    def test_unavailable_management_and_recovery(self):
+        self.office("new", "--apply")
+        before = self.snapshot()
+        preview = self.guarded_check("folder")
+        for item in ("仅预览，未写入", "工程规则已读取", "客户端自动加载待验证", "目录访问", str(self.desk.parent)):
+            self.assertIn(item, preview)
+        self.assertNotIn("未保存", preview)
+        self.assertNotIn("补记", preview)
+        denied = self.guarded_check("read")
+        self.assertIn("读取权限", denied)
+        self.assertIn(str(self.desk.parent), denied)
+        self.assertIn("仅附加", denied)
+        self.assertNotIn("办公桌已读取", denied)
+        self.assertEqual(before, self.snapshot())
+        # A newer decision must survive a retry. The script only rechecks, never replays notes.
+        self.desk.write_bytes(self.desk.read_bytes().replace("确认场景和边界".encode(), "先核对新决定".encode()))
+        latest = self.snapshot()
+        self.assertIn("先核对新决定", self.office("upgrade", "--apply"))
+        self.assertEqual(latest, self.snapshot())
+
+    def test_readonly_directory_and_probe_recovery(self):
+        self.office("new", "--apply")
+        before = self.snapshot()
+        self.assertIn("未试写", self.guarded_check("directory", fail=False))
+        denied = self.guarded_check("directory", "--apply", "--probe-management")
+        for item in ("办公桌已读取", "写入权限", "未保存", str(self.desk.parent)):
+            self.assertIn(item, denied)
+        self.assertIn("试写文件未保存", denied)
+        self.assertNotIn("进度未保存", denied)
+        failed = self.guarded_check("probe-read", "--apply", "--probe-management")
+        self.assertIn("回读", failed)
+        self.assertNotIn("清理成功", failed)
+        self.assertEqual(before, self.snapshot())
+        self.assertIn("试写、回读和清理成功", self.office("upgrade", "--apply", "--probe-management"))
+        self.assertEqual(before, self.snapshot())
+
+    def test_failed_cleanup_blocks_another_probe_until_resolved(self):
+        self.office("new", "--apply")
+        before = self.snapshot()
+        args = ("upgrade", "--apply", "--probe-management")
+        report = self.guarded_check("cleanup", *args[1:])
+        leftover, = self.desk.parent.glob(".office-probe-*.tmp")
+        self.assertIn(str(leftover), report)
+        self.assertIn("清理失败", report)
+        self.assertNotIn("进度未保存", report)
+        pending = self.snapshot()
+        self.office("upgrade")
+        self.assertIn(str(leftover), self.office(*args, fail=True))
+        self.assertEqual(pending, self.snapshot())
+        leftover.unlink()  # Simulate authorized cleanup of this specific file.
+        self.assertIn("试写、回读和清理成功", self.office(*args))
+        self.assertEqual(before, self.snapshot())
+
+    def test_probe_preserves_read_only_desk(self):
+        self.office("new", "--apply")
+        other = self.desk.with_name(".office-probe-other.tmp")
+        other.write_bytes(b"unrelated")
+        self.desk.chmod(0o444)
+        try:
+            before = self.snapshot()
+            report = self.guarded_check("file", "--apply", "--probe-management", fail=False)
+            self.assertIn("试写、回读和清理成功", report)
+            self.assertIn("已有办公桌更新待验证", report)
+            self.assertNotIn("已保存", report)
+            if not os.access(self.desk, os.W_OK):
+                self.assertIn("文件写入权限", report)
+            self.assertEqual(before, self.snapshot())
+        finally:
+            self.desk.chmod(0o644)
+
+    def legacy_pair(self, pending=False):
+        self.existing()
+        if pending:
+            self.git(self.repo, "switch", "-c", "chore/workspace-b2")
+        marker = "<!-- workspace-init V1.0 B2 id=" + "b" * 32 + " -->"
+        self.desk = self.desk.parent / "独立路径/办公桌.md"
+        self.desk.parent.mkdir(parents=True)
+        rules = (marker + "\n项目定制\n- 助理入口｜从主工程目录定位 " + chr(96) +
+                 "../主管办公室/项目管理/独立路径/办公桌.md" + chr(96) +
+                 "。workspace-assistant，员工凭委派。工程主线为 " + chr(96) + "trunk" + chr(96) + "\n")
+        (self.repo / "AGENTS.md").write_bytes(rules.encode())
+        self.save(self.repo, "legacy entry")
+        self.desk.write_bytes((marker + "\n阶段　执行中\n## 主管速览\n- 下一步　复测\n"
+                               "## 本轮目标\n保留定制\n## 工作计划\nT1 未完成\n"
+                               "## 当前决定\n禁止联网\n## 工作交接\n保留待办\n").encode())
+
+    def test_existing_legacy_pair(self):
+        self.legacy_pair()
+        before = self.snapshot()
+        for options in ((), ("--apply",)):
+            self.office("upgrade", *options)
+        self.assertEqual(before, self.snapshot())
+
+    def test_bom_preserves_legacy_identity_and_duplicate_checks(self):
+        self.legacy_pair()
+        rules = self.repo / "AGENTS.md"
+        for path in (rules, self.desk):
+            path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+        self.save(self.repo, "UTF-8 BOM")
+        before = self.snapshot()
+        self.office("upgrade", "--apply")
+        self.assertEqual(before, self.snapshot())
+        rules.write_bytes(rules.read_bytes() + rules.read_bytes().splitlines()[0][3:] + b"\n")
+        self.assertIn("标识缺损或重复", self.office("upgrade", fail=True))
+
+    def test_cross_version_resume_keeps_both_valid_markers(self):
+        self.legacy_pair(pending=True)
+        rules = self.repo / "AGENTS.md"
+        rules.write_bytes(rules.read_bytes().replace(b"\n", "\n- 目标｜仅限本地\n".encode(), 1))
+        self.save(self.repo, "old setup interrupted before desk publication")
+        self.desk.unlink()
+        args = ("adopt", "--resume", "b" * 32, "--goal", "仅限本地")
+        self.office(*args, "--apply")
+        data = self.desk.read_bytes()
+        for version in (b"V1.1", b"V1.0 B2"):
+            self.desk.write_bytes(data.replace(b"V1.1", version, 1))
+            before = self.snapshot()
+            self.office(*args)
+            self.office(*args, "--apply")
+            self.assertEqual(before, self.snapshot())
+        self.desk.write_bytes(data + "追加决定\n".encode())
+        before = self.snapshot()
+        self.office(*args, "--apply", fail=True)
+        self.assertEqual(before, self.snapshot())
+
+    def test_pending_legacy_pair(self):
+        self.legacy_pair(pending=True)
+        before = self.snapshot()
+        report = self.office("adopt", "--apply")
+        self.assertIn("chore/workspace-b2", report)
+        self.assertIn("待集成", report)
+        self.assertEqual(before, self.snapshot())
+        self.assertNotIn(TASK, self.git(self.repo, "branch", "--list"))
 
     def test_custom_location_and_project_collision(self):
         first_dir = "../主管办公室/项目管理/甲"
@@ -413,7 +627,7 @@ runpy.run_path(script, run_name='__main__')
     def test_interrupted_desk_publish(self):
         token = self.interrupted("办公桌.md")
         before = self.git(self.repo, "rev-parse", "HEAD")
-        identity = re.search("B2 id=([a-f0-9]+)", self.git(self.repo, "show", "HEAD:AGENTS.md"))[1]
+        identity = re.search(r"V1\.1 id=([a-f0-9]+)", self.git(self.repo, "show", "HEAD:AGENTS.md"))[1]
         self.office("upgrade", "--migrate-board", "--confirm", token, "--resume", identity, "--apply")
         self.assertEqual(self.git(self.repo, "rev-parse", "HEAD"), before)
         self.assertIn("禁止发布", self.desk.read_text(encoding="utf-8"))
@@ -432,7 +646,7 @@ runpy.run_path(script, run_name='__main__')
         token = self.token()
         self.migrate(token)
         data = self.desk.read_bytes()
-        identity = re.search(rb"B2 id=([a-f0-9]+)", data)[1].decode()
+        identity = re.search(rb"V1\.1 id=([a-f0-9]+)", data)[1].decode()
         # Even a nonempty last section can have lost a restriction.
         self.desk.write_bytes(data.replace("，禁止发布".encode(), b""))
         before = self.snapshot()
@@ -458,16 +672,22 @@ def guard(event, args):
     if event in ('os.rename', 'os.link') and str(args[1]) == target:
         raise PermissionError('denied by fixture')
 sys.addaudithook(guard)
-sys.argv = [script, 'adopt', sys.argv[4], '--base', 'trunk', '--apply']
+sys.argv = [script, 'adopt', sys.argv[4], '--base', 'trunk', '--goal', '仅限本地，禁止联网', '--apply']
 runpy.run_path(script, run_name='__main__')
 """
         result = self.cmd(sys.executable, "-c", probe, self.desk, private, SCRIPT, self.repo, fail=True)
         self.assertIn("denied by fixture", result)
+        self.assertIn("办公桌未保存", result)
+        self.assertNotIn("办公桌已创建并回读一致", result)
         self.assertFalse(self.desk.exists())
         tip = self.git(self.repo, "rev-parse", "HEAD")
-        identity = re.search("B2 id=([a-f0-9]+)", self.git(self.repo, "show", "HEAD:AGENTS.md"))[1]
+        identity = re.search(r"V1\.1 id=([a-f0-9]+)", self.git(self.repo, "show", "HEAD:AGENTS.md"))[1]
         self.office("adopt", "--apply", fail=True)
+        before = self.snapshot()
+        self.office("adopt", "--resume", identity, "--goal", "联网", "--apply", fail=True)
+        self.assertEqual(before, self.snapshot())
         self.office("adopt", "--resume", identity, "--apply")
+        self.assertIn("当前重点　仅限本地，禁止联网", self.desk.read_text(encoding="utf-8"))
         self.assert_layout(TASK)
         self.assertEqual(self.git(self.repo, "rev-parse", "HEAD"), tip)
 
@@ -498,6 +718,11 @@ runpy.run_path(script, run_name='__main__')
         self.git(self.repo, "switch", "-c", "T1")
         self.git(self.repo, "worktree", "add", "-b", "T2", second, base)
         self.assertEqual(len(self.git(second, "worktree", "list").splitlines()), 2)
+        # A temporary checkout must not be treated as the assistant's primary project.
+        error = self.cmd(sys.executable, SCRIPT, "upgrade", second, "--base", "trunk",
+                         "--apply", "--probe-management", fail=True)
+        self.assertIn("主工程", error)
+        self.assertFalse((second.parent / "主管办公室").exists())
         for w in (self.repo, second):
             self.assertEqual(self.git(w, "ls-files"), "AGENTS.md")
             self.assertFalse((w / "主管办公室").exists())

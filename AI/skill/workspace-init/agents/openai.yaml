@@ -1,4 +1,4 @@
 interface:
-  display_name: "工作空间初始化"
-  short_description: "预览或接入 B2 项目办公室，核验工程入口、外部办公桌和旧表迁移"
-  default_prompt: "用 $workspace-init 只读预览当前工程与外部项目管理区，列出接入或迁移变化。"
+  display_name: "工作空间初始化 V1.1"
+  short_description: "建立或接管 V1.1 办公室，核实入口与权限，按实际结果引导上手"
+  default_prompt: "用 $workspace-init 只读预览当前工程与本项目管理目录，列出接入变化和权限缺口。"

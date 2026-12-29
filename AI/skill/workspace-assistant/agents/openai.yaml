@@ -1,4 +1,4 @@
 interface:
-  display_name: "工作空间助理"
-  short_description: "从外部办公桌接任项目，核对授权、委派任务、跟进进展与验收"
-  default_prompt: "用 $workspace-assistant 从主工程定位办公桌，核对上次的完成点和授权后继续。"
+  display_name: "工作空间助理 V1.1"
+  short_description: "接任 V1.1 项目、跟进进度与验收，按需只读导览计划、决定和交接"
+  default_prompt: "用 $workspace-assistant 从主工程接任，核实办公桌的阶段、下一步与授权后继续。"

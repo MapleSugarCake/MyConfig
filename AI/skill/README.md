@@ -4,12 +4,12 @@
 
 ## 现有 skills
 
-### AI 项目办公室 V1.1
+### AI 项目办公室 V1.1.1
 
 | 技能 | 场景 | 调用示例 | 环境 |
 | ---- | ---- | ---- | ---- |
-| [workspace-init](workspace-init/SKILL.md) | 新建、接管、升级或只读预览 [AI 项目办公室](../office/README.md) | `$workspace-init 预览接入当前仓库的变化，不写文件。` | Python 3.12+、Git |
-| [workspace-assistant](workspace-assistant/SKILL.md) | 从外部办公桌接任、委派任务、核实进展与验收交付 | `$workspace-assistant 接任并继续上次工作。` | Git worktree |
+| [workspace-init](workspace-init/SKILL.md) | 新建或首次接管，可只读预览 [AI 项目办公室](../office/README.md) | `$workspace-init 预览接入当前仓库的变化，不写文件。` | Python 3.12+、Git |
+| [workspace-assistant](workspace-assistant/SKILL.md) | 直接阅读外部办公桌和决定原文，核对授权、接任、派工与验收 | `$workspace-assistant 接任并继续上次工作。` | Git worktree |
 
 ### 其他技能
 

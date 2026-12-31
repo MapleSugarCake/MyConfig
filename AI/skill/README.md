@@ -15,7 +15,7 @@
 
 | Skill | 用途 | 使用示例 | 依赖 |
 | --- | --- | --- | --- |
-| [grill](grill/SKILL.md) | 分轮追问计划、决定或想法，检查目标、约束、取舍和遗漏；可持续记录决策 | `$grill 用细问强度帮我理清这个计划，并记录决策：……` | 无额外工具或软件依赖 |
+| [grill](grill/SKILL.md) | 用日常语言分轮追问，从实际场景梳理目标、取舍和风险，可按需记录决定 | `$grill 用细问强度帮我理清这个计划，并记录决策：……` | 无额外工具或软件依赖 |
 | [architect](architect/SKILL.md) | 技术选型时按实际约束给建议，优先沿用现有方案 | `$architect 这个服务怎么部署最省维护？` | 核实价格或支持情况时需要联网 |
 | [prove-it](prove-it/SKILL.md) | 按风险验证改动，优先复用已有测试，按需补测 | `$prove-it 验证这次修复，说明结果。` | 优先使用项目已有测试工具，按需使用浏览器 |
 | [de-slop](de-slop/SKILL.md) | 手动审查界面层级、交互、可访问性和响应式布局 | `$de-slop 检查这个页面，先给建议。` | 实测需要可访问的界面 |
@@ -68,18 +68,19 @@ AI/skill/
 
 ## Nagi Studio 定制与来源
 
-基于 2026-12-28 同步的 [nagi-studio/skills 版本 b56f1f0](https://github.com/nagi-studio/skills/tree/b56f1f0801078b13b669ecd4c1c989570c06e9f2)。`grill` 来自 `skills/pondering/`，保留上游行为。以下四项来自 `skills/rookie/`，以本仓库的定制版为准。
+基于 2026-12-28 同步的 [nagi-studio/skills 版本 b56f1f0](https://github.com/nagi-studio/skills/tree/b56f1f0801078b13b669ecd4c1c989570c06e9f2)。`grill` 来自 `skills/pondering/`，其余四项来自 `skills/rookie/`。五个技能均以本仓库的定制版为准。
 
 | 技能 | 触发方式 | 本地改动 |
 | --- | --- | --- |
+| `grill` | 梳理想法或要求追问时可自动触发 | 保留五档强度和决策记录。用日常场景解释选项与后果，按用户熟悉程度调整表达，自行判断不影响用户取舍的技术细节。 |
 | `architect` | 技术选型时可自动触发 | 优先现有技术栈，无固定提问格式或方案数量。只有明确要求才写决策记录。 |
 | `prove-it` | 功能开发、修复、重构和测试时可自动触发 | 优先复用已有测试。新核心功能和高风险变更默认补齐关键缺口，验证充分即停止。区分本次失败与历史问题。文字测量附录也已定制。纠错不自动写入 `AGENTS.md`。 |
 | `tidy` | 仅显式调用 `$tidy` | 按职责和引用关系整理，默认只读。没有文件大小或行数门槛，不安装钩子，不主动改 `AGENTS.md`，不顺带清理工作树。 |
 | `de-slop` | 仅显式调用 `$de-slop` | 尊重现有风格，可补必要的提示和反馈。按任务检查桌面和手机布局，不强制视觉模板，不自动改 `DESIGN.md`。 |
 
-两个手动技能通过各自 `agents/openai.yaml` 的 `policy.allow_implicit_invocation: false` 限制触发。四个定制版的说明和默认提示词与本地行为一致。
+两个手动技能通过各自 `agents/openai.yaml` 的 `policy.allow_implicit_invocation: false` 限制触发。五个定制版的说明和默认提示词与本地行为一致。
 
-`grill/LICENSE` 保留 Matt Pocock 的署名。上游根目录的 Nagi Studio MIT 许可证保存在 `grill/LICENSE.nagi-studio` 和四个定制目录的 `LICENSE` 中。
+`grill/LICENSE` 保留 Matt Pocock 的署名。上游根目录的 Nagi Studio MIT 许可证保存在 `grill/LICENSE.nagi-studio` 和其余四个技能目录的 `LICENSE` 中。
 
 `geo-sleuth` 来自 [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth) 的 `skills/geo-sleuth`，同步日期为 2026-11-02，上游提交为 [`1a9ecee153b02e2db2e62352002fa5b17bbd819d`](https://github.com/Oldcircle/geo-sleuth/tree/1a9ecee153b02e2db2e62352002fa5b17bbd819d/skills/geo-sleuth)，技能目录树为 `cfb13adfe5707cc5e956978d118ac2795a9bcd54`。完整保留上游 91 个文件，并将同一提交的根目录 MIT 许可证补充为 `geo-sleuth/LICENSE`，共 92 个文件；未修改技能行为。本机原有安装已与该提交内容一致（仅换行符不同），此次补齐许可证并新增项目副本。
 
@@ -87,22 +88,14 @@ AI/skill/
 
 ### 安装或更新 Nagi 技能
 
-**只从 Nagi 上游直接更新 `grill`。** 使用带有 `npx` 的 Node.js 环境，明确指定技能名。
-
-```sh
-npx skills@latest add nagi-studio/skills -g -y -a codex --skill grill
-```
-
-更新后核对上游提交，将同一版本的 `grill` 同步到本仓库并补齐两份许可证。单独记录新的 `grill` 版本，保留四个定制版各自的来源基线。
-
-**四个定制版从本仓库安装。** 当前机器已从 `~/.agents/.skill-lock.json` 的 `skills` 中移除它们的 Nagi 来源登记，保留全局技能目录。迁移已有安装时先备份并核对全局差异和来源登记。直接复制不会清除旧登记，已有 Nagi 登记时先单独解除这四项关联，保留其他条目。
+**五个定制版统一从本仓库安装，包括 `grill`。** 本机已解除这五项的 Nagi 上游更新登记。迁移已有安装时，先备份并核对全局差异和 `~/.agents/.skill-lock.json` 中的 `skills`。直接复制不会清除旧登记。若仍有这五项指向 `nagi-studio/skills`，仅移除对应的来源登记，保留其他条目和技能目录。
 
 在本仓库根目录运行以下 PowerShell 命令。目标目录应为普通目录，先核对本机独有的改动。复制会覆盖同名文件，额外文件需另行核对。
 
 ```powershell
 $destination = Join-Path $HOME '.agents/skills'
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
-foreach ($name in 'architect', 'prove-it', 'tidy', 'de-slop') {
+foreach ($name in 'grill', 'architect', 'prove-it', 'tidy', 'de-slop') {
     Copy-Item -LiteralPath "AI/skill/$name" -Destination $destination -Recurse -Force
 }
 ```
@@ -111,7 +104,7 @@ Linux 和 macOS 下也可以从仓库根目录复制整个目录。
 
 ```sh
 mkdir -p ~/.agents/skills
-cp -R AI/skill/architect AI/skill/prove-it AI/skill/tidy AI/skill/de-slop ~/.agents/skills/
+cp -R AI/skill/grill AI/skill/architect AI/skill/prove-it AI/skill/tidy AI/skill/de-slop ~/.agents/skills/
 ```
 
 同步后核对两处文件并在新会话中检查技能清单。若仍显示旧版，重启 Codex。
@@ -180,6 +173,8 @@ $grill 用细问强度帮我理清这个计划，并记录决策：
 | 深挖 | 主动寻找风险、遗漏和边界情况 |
 | 拷打 | 严格挑战前提、模糊回答和冲突要求 |
 
+五档都默认用日常语言，强度只影响追问深度。先说实际场景和选择的后果，遇到必要术语时简短解释。比如讨论多人编辑，先问「两个人同时改同一段文字时，你更希望等对方改完，还是一起改、最后处理冲突？」用户决定可接受的体验，具体实现由助手判断。
+
 未说明时，skill 会先询问强度和是否留决策记录；过程中可以随时调整。要留记录时，每定一条就追加“结论 + 理由”，并列出待定问题；可写文件时使用 `docs/decisions-<英文主题>.md`。问题按轮次推进，有依赖的问题等前提明确后再问。重要未知不再明显影响下一步时停止，最后总结“已确定 / 暂未确定 / 下一步”，等待用户确认后开始重要执行。
 
 ## 使用 architect
@@ -229,8 +224,8 @@ $tidy 检查重复逻辑、未引用的代码和过时文档，先列出依据�
 
 ## 维护约定
 
-1. **Nagi 上游更新白名单仅含 `grill`。** 禁止整包覆盖安装。已卸载的 `checkup`、`team`、`setup-team` 不安装、不登记、不复制到项目。上游新增技能先介绍用途和影响，等用户决定是否加入。
-2. **定制版以项目为准。** 将上游新版放入独立临时目录，对照上次来源提交审查差异，只手动移植适用变化。先改 `AI/skill`，再同步到全局。不要用上游安装命令重装这四项，也不要恢复它们的 Nagi 更新登记。解除登记无法防止手动覆盖安装。
+1. **五个 Nagi 定制版都不从上游直接更新。** 不整包安装，也不单独从上游重装 `grill`。已卸载的 `checkup`、`team`、`setup-team` 不安装、不登记、不复制到项目。上游新增技能先介绍用途和影响，等用户决定是否加入。
+2. **定制版以项目为准。** 将上游新版放入独立临时目录，对照上次来源提交审查差异，只手动移植适用变化。先改 `AI/skill`，再同步到全局。不要恢复五项的 Nagi 更新登记。解除登记无法防止手动覆盖安装。
 3. 保留来源、署名、许可证和资源。更新时记录各技能的来源提交、日期和本地差异。检查 `SKILL.md`、`agents/openai.yaml`、附录、README 清单和链接，比较全局与项目文件并运行 `git diff --check`。
-4. 核对触发方式和上表的行为边界。检查 `prove-it` 是否为核心功能补齐关键缺口、在已有覆盖或低风险改动时避免重复补测。确认日常开发不会主动整理或改设计规范，纠错不会自动写入长期规则。更新 `grill` 后检查追问强度、记录偏好与结束总结。
+4. 核对触发方式和上表的行为边界。检查 `prove-it` 是否为核心功能补齐关键缺口、在已有覆盖或低风险改动时避免重复补测。确认日常开发不会主动整理或改设计规范，纠错不会自动写入长期规则。更新 `grill` 后检查五档强度、记录偏好与结束总结，确保最高强度也能用日常语言说明取舍。
 5. 更新 `geo-sleuth` 时，检查上游最新提交，完整同步 `skills/geo-sleuth/` 并补充同一提交的根目录 `LICENSE`；核对全局安装和项目副本，记录提交、日期及本地差异。全局更新前备份已有自定义内容；同步时排除运行产生的缓存和报告。不要将 Nagi Studio 的来源或许可证用于此技能。至少运行 `doctor.py`、适用的上游离线测试和 `git diff --check`；环境诊断与离线测试不能替代真实照片定位、在线服务和模型推理的验证。

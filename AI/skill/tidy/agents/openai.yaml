@@ -1,0 +1,6 @@
+interface:
+  display_name: "Tidy"
+  short_description: "按指定范围排查冗余文件、重复逻辑和过时文档，默认只读"
+  default_prompt: "请用 $tidy 检查当前目录，先列出整理建议和依据。"
+policy:
+  allow_implicit_invocation: false

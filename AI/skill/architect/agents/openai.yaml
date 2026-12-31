@@ -1,0 +1,4 @@
+interface:
+  display_name: "Architect"
+  short_description: "按项目约束选择合适的技术方案，解释成本、风险与取舍"
+  default_prompt: "请用 $architect 根据现有技术栈和维护预算推荐部署方案。"

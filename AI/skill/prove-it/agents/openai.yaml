@@ -1,0 +1,4 @@
+interface:
+  display_name: "Prove It"
+  short_description: "按风险验证本次改动，优先复用已有测试，只为关键缺口补测"
+  default_prompt: "请用 $prove-it 验证这次改动，优先运行已有检查，按需补测。"

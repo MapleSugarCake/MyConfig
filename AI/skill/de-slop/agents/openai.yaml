@@ -1,0 +1,6 @@
+interface:
+  display_name: "De-slop"
+  short_description: "结合项目风格检查界面层级、交互、可访问性和响应式布局"
+  default_prompt: "请用 $de-slop 审查当前页面的桌面和手机布局，先给出建议。"
+policy:
+  allow_implicit_invocation: false
